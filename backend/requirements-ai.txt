@@ -1,0 +1,6 @@
+# Optional AI extras: the PyTorch zero-shot intent model.
+# Only install this if USE_TRANSFORMER=1 in backend/.env.
+# It downloads ~1 GB of model weights on first run.
+-r requirements.txt
+torch>=2.2
+transformers>=4.40

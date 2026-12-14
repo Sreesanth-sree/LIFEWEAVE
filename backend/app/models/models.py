@@ -1,7 +1,23 @@
+from datetime import datetime, date, timezone
 
-from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, Date, Text, ForeignKey
+from sqlalchemy import (
+    Column,
+    Integer,
+    String,
+    Float,
+    Boolean,
+    DateTime,
+    Date,
+    Text,
+    ForeignKey,
+)
+
 from app.database.db import Base
+
+
+def utcnow() -> datetime:
+    """Naive UTC timestamp (kept naive for SQLite/PostgreSQL compatibility)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class User(Base):
@@ -11,7 +27,7 @@ class User(Base):
     name = Column(String(100), nullable=False)
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class Task(Base):
@@ -45,7 +61,7 @@ class Memory(Base):
     content = Column(Text, nullable=False)
     kind = Column(String(30), default="preference")
     approved = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class Document(Base):
@@ -56,4 +72,4 @@ class Document(Base):
     filename = Column(String(300))
     text = Column(Text)
     summary = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)

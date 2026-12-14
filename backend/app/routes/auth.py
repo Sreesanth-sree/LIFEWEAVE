@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
@@ -19,6 +19,16 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+
+        if len(value) < 2:
+            raise ValueError("Name must contain at least 2 characters")
+
+        return value
+
 
 class LoginIn(BaseModel):
     email: EmailStr
@@ -36,7 +46,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
         raise HTTPException(409, "Email already registered")
 
     user = User(
-        name=body.name.strip(),
+        name=body.name,
         email=email,
         password_hash=hash_password(body.password)
     )

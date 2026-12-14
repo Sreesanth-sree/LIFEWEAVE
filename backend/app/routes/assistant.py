@@ -117,7 +117,7 @@ def chat(
 
         return {
             "intent": intent,
-            "reply": tx["expense"].format(a=amount, c=cat)
+            "reply": tx["expense"].format(a=f"{amount:g}", c=cat)
         }
 
     if intent == "task":

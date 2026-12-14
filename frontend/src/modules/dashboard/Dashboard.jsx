@@ -41,7 +41,7 @@ export default function Dashboard({ onNavigate }) {
         documents: getList(documents),
         memories: getList(memories),
         expenses: getList(expenses),
-        schedule: getList(schedule),
+        schedule: getList(schedule?.schedule),
       });
 
       setExpenseSummary(summary?.by_category || []);

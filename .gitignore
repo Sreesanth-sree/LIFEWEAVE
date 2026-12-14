@@ -1,2 +1,93 @@
-node_modules/
+# ----------------------------
+# Python
+# ----------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+eggs/
+.eggs/
+*.egg-info/
+sdist/
+wheels/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Virtual environments
+venv/
 .venv/
+env/
+ENV/
+.python-version
+
+# ----------------------------
+# Environment variables / secrets
+# ----------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ----------------------------
+# Databases & local data
+# ----------------------------
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+lifeweave.db
+
+# ----------------------------
+# Node / frontend
+# ----------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.vite/
+.eslintcache
+
+# Build output
+dist/
+build/
+frontend/dist/
+
+# ----------------------------
+# Model / ML caches
+# ----------------------------
+.cache/
+.huggingface/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# ----------------------------
+# Logs & temp files
+# ----------------------------
+*.log
+logs/
+*.tmp
+*.temp
+tmp/
+
+# ----------------------------
+# Editors & OS
+# ----------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini

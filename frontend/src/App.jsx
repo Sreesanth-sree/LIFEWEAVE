@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, authStorage } from "./services/api.js";
 
 import Dashboard from "./modules/dashboard/Dashboard.jsx";
@@ -6,7 +6,9 @@ import Assistant from "./modules/assistant/Assistant.jsx";
 import Documents from "./modules/documents/Documents.jsx";
 import Planner from "./modules/planner/Planner.jsx";
 import Memory from "./modules/memory/Memory.jsx";
-import Expenses from "./modules/expenses/Expenses.jsx";
+
+// Charts pull in a large dependency; load them only when the tab is opened.
+const Expenses = lazy(() => import("./modules/expenses/Expenses.jsx"));
 
 const TABS = [
   { id: "dashboard", label: "Dashboard", icon: "⌂", component: Dashboard },
@@ -39,12 +41,12 @@ function AuthScreen({ onSuccess }) {
       authStorage.save(data);
       onSuccess(data.user);
     } catch (err) {
-  setError(
-    typeof err === "string"
-      ? err
-      : err?.message || "Something went wrong. Please try again."
-  );
-} finally {
+      setError(
+        typeof err === "string"
+          ? err
+          : err?.message || "Something went wrong. Please try again."
+      );
+    } finally {
       setLoading(false);
     }
   }
@@ -247,7 +249,9 @@ export default function App() {
             </div>
           </div>
 
-          <Active onNavigate={setTab} />
+          <Suspense fallback={<p className="muted">Loading…</p>}>
+            <Active onNavigate={setTab} />
+          </Suspense>
         </main>
       </div>
     </div>

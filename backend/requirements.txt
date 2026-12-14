@@ -1,12 +1,12 @@
-fastapi
-uvicorn[standard]
-sqlalchemy
-psycopg2-binary
-python-dotenv
-python-multipart
-pypdf
-pillow
-pytesseract
-# AI framework (PyTorch) - needed only for the optional transformer models in app/ai/
-torch
-transformers
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlalchemy>=2.0,<2.1
+psycopg2-binary>=2.9
+python-dotenv>=1.0
+python-multipart>=0.0.9
+pypdf>=4.0
+pillow>=10.0
+pytesseract>=0.3.10
+PyJWT>=2.8
+pwdlib[argon2]>=0.2
+email-validator>=2.0

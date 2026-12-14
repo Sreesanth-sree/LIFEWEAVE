@@ -1,6 +1,6 @@
 """Intent recognition for English / Telugu / Hindi."""
 
-import os
+from app.config import USE_TRANSFORMER
 
 KEYWORDS = {
     "memory_retrieve": [
@@ -135,7 +135,7 @@ def _transformer(text: str) -> str:
 def detect_intent(text: str) -> str:
     rule = _rules(text)
 
-    if rule != "chat" or os.getenv("USE_TRANSFORMER") != "1":
+    if rule != "chat" or not USE_TRANSFORMER:
         return rule
 
     try:

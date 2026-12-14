@@ -76,7 +76,7 @@ export default function Assistant() {
 
       <div className="chat">
         {msgs.map((msg, index) => (
-          <div key={index} className={`message ${msg.from}`}>
+          <div key={index} className={`msg ${msg.from}`}>
             {msg.text}
           </div>
         ))}

@@ -1,4 +1,11 @@
-const BASE = "http://localhost:8001/api";
+/**
+ * Set VITE_API_URL to the backend origin when the API is hosted separately
+ * (for example https://lifeweave-api.onrender.com). Leave it empty when the
+ * frontend and API share an origin (Vite dev proxy / nginx reverse proxy).
+ */
+const API_ORIGIN = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+
+const BASE = `${API_ORIGIN}/api`;
 
 const TOKEN_KEY = "lifeweave_token";
 const USER_KEY = "lifeweave_user";
@@ -33,10 +40,15 @@ async function req(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(BASE + path, {
-    ...options,
-    headers,
-  });
+  let res;
+
+  try {
+    res = await fetch(BASE + path, { ...options, headers });
+  } catch {
+    throw new Error(
+      "Cannot reach the LIFEWEAVE server. Check your connection or make sure the backend is running."
+    );
+  }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -47,12 +59,12 @@ async function req(path, options = {}) {
     }
 
     const message = Array.isArray(err.detail)
-  ? err.detail.map((item) => item.msg).join(", ")
-  : typeof err.detail === "string"
-    ? err.detail
-    : `Request failed (${res.status})`;
+      ? err.detail.map((item) => item.msg).join(", ")
+      : typeof err.detail === "string"
+        ? err.detail
+        : `Request failed (${res.status})`;
 
-throw new Error(message);
+    throw new Error(message);
   }
 
   if (res.status === 204) return null;
@@ -68,13 +80,8 @@ const json = (method, body) => ({
 
 export const api = {
   // Authentication
-    // Authentication
-  register: (data) =>
-    req("/auth/register", json("POST", data)),
-
-  login: (data) =>
-    req("/auth/login", json("POST", data)),
-
+  register: (data) => req("/auth/register", json("POST", data)),
+  login: (data) => req("/auth/login", json("POST", data)),
   me: () => req("/auth/me"),
 
   // Assistant
