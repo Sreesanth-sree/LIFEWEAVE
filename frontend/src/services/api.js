@@ -5,7 +5,7 @@
  */
 const API_ORIGIN = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
 
-const BASE = `${API_ORIGIN}/api`;
+const BASE = "https://lifeweave.onrender.com/api";
 
 const TOKEN_KEY = "lifeweave_token";
 const USER_KEY = "lifeweave_user";
