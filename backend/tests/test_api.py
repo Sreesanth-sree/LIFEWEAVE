@@ -20,7 +20,9 @@ def _auth(token):
 def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json()["status"] == "ok"
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["database"] in {"sqlite", "postgresql"}
 
 
 def test_requires_authentication(client):

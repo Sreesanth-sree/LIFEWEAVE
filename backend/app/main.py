@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.config import CORS_ORIGINS, ENVIRONMENT, MAX_UPLOAD_MB
+from app.database.db import engine
 from app.database.migrate import ensure_schema
 from app.models import models  # noqa: F401 - registers ORM models
 from app.routes import (
@@ -55,8 +57,19 @@ def root():
 
 @app.get("/health", tags=["system"])
 def health():
+    """Health check used by Render and other orchestrators."""
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception as exc:  # database unreachable
+        raise HTTPException(
+            status_code=503,
+            detail="Database is unavailable",
+        ) from exc
+
     return {
         "status": "ok",
         "environment": ENVIRONMENT,
+        "database": engine.dialect.name,
         "max_upload_mb": MAX_UPLOAD_MB,
     }

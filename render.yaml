@@ -1,0 +1,66 @@
+# Render Blueprint (Infrastructure as Code) for LIFEWEAVE.
+# In Render: New + -> Blueprint -> select this repository -> Apply.
+# Creates: Render Postgres + FastAPI backend (Docker) + static React frontend.
+#
+# If any of these names are already taken in your Render workspace, change
+# the name and update CORS_ORIGINS (backend) and VITE_API_URL (frontend)
+# accordingly. The frontend also defaults to https://lifeweave.onrender.com
+# when VITE_API_URL is not provided.
+
+databases:
+  - name: lifeweave-db
+    databaseName: lifeweave
+    user: lifeweave
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+
+services:
+  # ------------------------------------------------------------------ API
+  - type: web
+    name: lifeweave
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      # Injected automatically from the Render Postgres instance above.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lifeweave-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      # Add your own frontend origin(s) here, comma-separated.
+      - key: CORS_ORIGINS
+        value: https://lifeweave-web.onrender.com,http://localhost:5173
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "1440"
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: USE_TRANSFORMER
+        value: "0"
+
+  # ------------------------------------------------------------- Frontend
+  - type: web
+    name: lifeweave-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      # URL of the backend service above (no trailing slash).
+      - key: VITE_API_URL
+        value: https://lifeweave.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

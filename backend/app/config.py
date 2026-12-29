@@ -12,31 +12,55 @@ load_dotenv(BASE_DIR / ".env")
 
 DEFAULT_SECRET = "CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT"
 
+# Used only when DATABASE_URL is not set in development.
+DEFAULT_LOCAL_DATABASE_URL = (
+    "postgresql://postgres:postgres@localhost:5432/lifeweave"
+)
+
+ENVIRONMENT = (os.getenv("ENVIRONMENT") or "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT in {"production", "prod"}
+
 
 def _database_url() -> str:
-    """Return a SQLAlchemy URL, fixing common deployment quirks."""
+    """Return a SQLAlchemy URL, normalizing Render/Heroku style URLs."""
     url = (os.getenv("DATABASE_URL") or "").strip()
 
     if not url:
-        return f"sqlite:///{(BASE_DIR / 'lifeweave.db').as_posix()}"
+        if IS_PRODUCTION:
+            raise RuntimeError(
+                "DATABASE_URL must be set to a PostgreSQL connection string "
+                "when ENVIRONMENT=production (for example the Internal "
+                "Database URL from Render Postgres)."
+            )
+        url = DEFAULT_LOCAL_DATABASE_URL
 
     # Render/Heroku hand out postgres:// but SQLAlchemy needs postgresql://
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
 
-    # Make relative SQLite paths independent of the current directory.
-    if url.startswith("sqlite:///") and not url.startswith("sqlite:////"):
-        path = url[len("sqlite:///"):]
-        if path and not os.path.isabs(path):
-            return "sqlite:///" + (BASE_DIR / path).resolve().as_posix()
+    is_postgres = url.startswith(("postgresql://", "postgresql+"))
+
+    if not is_postgres and url.startswith("sqlite"):
+        if IS_PRODUCTION:
+            raise RuntimeError(
+                "SQLite is not supported when ENVIRONMENT=production. "
+                "Set DATABASE_URL to a PostgreSQL connection string."
+            )
+
+        # Make relative SQLite paths independent of the current directory.
+        if url.startswith("sqlite:///") and not url.startswith("sqlite:////"):
+            path = url[len("sqlite:///"):]
+            if path and not os.path.isabs(path):
+                return "sqlite:///" + (BASE_DIR / path).resolve().as_posix()
 
     return url
 
 
 DATABASE_URL = _database_url()
 
-ENVIRONMENT = (os.getenv("ENVIRONMENT") or "development").strip().lower()
-IS_PRODUCTION = ENVIRONMENT in {"production", "prod"}
+# Optional libpq sslmode (e.g. "require") for managed PostgreSQL providers.
+# Ignored when the URL already contains ?sslmode=...
+DB_SSLMODE = (os.getenv("DB_SSLMODE") or "").strip()
 
 SECRET_KEY = (os.getenv("JWT_SECRET_KEY") or DEFAULT_SECRET).strip()
 

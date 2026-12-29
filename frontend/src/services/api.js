@@ -1,11 +1,23 @@
 /**
- * Set VITE_API_URL to the backend origin when the API is hosted separately
- * (for example https://lifeweave-api.onrender.com). Leave it empty when the
- * frontend and API share an origin (Vite dev proxy / nginx reverse proxy).
+ * API origin configuration (see frontend/.env.example):
+ * - `VITE_API_URL` set            -> use that backend origin
+ * - `VITE_API_URL=""`             -> same origin (Vite dev proxy / nginx proxy)
+ * - `VITE_API_URL` not set at all -> Vite dev uses the proxy; production
+ *                                    builds fall back to the Render backend.
  */
-const API_ORIGIN = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const ENV_API_URL = import.meta.env.VITE_API_URL;
 
-const BASE = "https://lifeweave.onrender.com/api";
+const API_ORIGIN = (
+  ENV_API_URL !== undefined
+    ? ENV_API_URL
+    : import.meta.env.DEV
+      ? ""
+      : "https://lifeweave.onrender.com"
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+const BASE = `${API_ORIGIN}/api`;
 
 const TOKEN_KEY = "lifeweave_token";
 const USER_KEY = "lifeweave_user";

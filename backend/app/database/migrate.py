@@ -1,14 +1,17 @@
 """Lightweight in-place schema migrations for older LIFEWEAVE databases.
 
 `Base.metadata.create_all()` creates missing tables but never adds columns to
-tables that already exist. This module adds the `user_id` column that was
-introduced with authentication to pre-existing databases.
+tables that already exist. This module adds the `user_id` column (and its
+index) that was introduced with authentication to pre-existing databases.
 
-Safe to run on every startup: it only alters tables that lack the column.
+Works on both PostgreSQL and SQLite. Safe to run on every startup: it only
+alters tables that lack the column.
 """
 
+import time
+
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.database.db import Base, engine
 from app.models import models  # noqa: F401 - registers ORM models
@@ -16,8 +19,20 @@ from app.models import models  # noqa: F401 - registers ORM models
 TABLES = ["tasks", "expenses", "memories", "documents"]
 
 
+def _create_tables(attempts: int = 5, delay_seconds: int = 2) -> None:
+    """Create tables, retrying briefly while a managed database wakes up."""
+    for attempt in range(1, attempts + 1):
+        try:
+            Base.metadata.create_all(bind=engine)
+            return
+        except OperationalError:
+            if attempt == attempts:
+                raise
+            time.sleep(delay_seconds)
+
+
 def ensure_schema() -> None:
-    Base.metadata.create_all(bind=engine)
+    _create_tables()
 
     try:
         with engine.begin() as connection:
@@ -34,6 +49,13 @@ def ensure_schema() -> None:
                         text(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER")
                     )
                     print(f"[migrate] Added user_id to {table}")
+
+                connection.execute(
+                    text(
+                        f"CREATE INDEX IF NOT EXISTS ix_{table}_user_id "
+                        f"ON {table} (user_id)"
+                    )
+                )
     except SQLAlchemyError as exc:  # pragma: no cover - defensive
         print(f"[migrate] Skipped schema migration: {exc}")
 
