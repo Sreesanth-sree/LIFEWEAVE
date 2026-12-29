@@ -38,9 +38,10 @@ def _database_url() -> str:
         if IS_PRODUCTION:
             raise RuntimeError(
                 "DATABASE_URL is not set. On Render, open your Web Service -> "
-                "Environment -> add DATABASE_URL with the Internal Database URL "
-                "from your Render Postgres instance (Postgres -> Connect -> "
-                "Internal Database URL), then redeploy."
+                "Environment -> add DATABASE_URL using the Internal Database URL "
+                "from your Render Postgres (Postgres -> Connect); if the service "
+                "is not in the same region as the database, use the External "
+                "Database URL instead. Then redeploy."
             )
         url = DEFAULT_LOCAL_DATABASE_URL
 
