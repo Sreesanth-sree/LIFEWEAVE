@@ -18,19 +18,29 @@ DEFAULT_LOCAL_DATABASE_URL = (
 )
 
 ENVIRONMENT = (os.getenv("ENVIRONMENT") or "development").strip().lower()
-IS_PRODUCTION = ENVIRONMENT in {"production", "prod"}
+
+# Render sets RENDER=true automatically for every deployed service. Treat it as
+# production so a missing DATABASE_URL fails loudly instead of silently
+# connecting to localhost:5432 (which always fails on Render).
+ON_RENDER = (os.getenv("RENDER") or "").strip().lower() == "true"
+IS_PRODUCTION = ON_RENDER or ENVIRONMENT in {"production", "prod"}
 
 
 def _database_url() -> str:
     """Return a SQLAlchemy URL, normalizing Render/Heroku style URLs."""
     url = (os.getenv("DATABASE_URL") or "").strip()
 
+    # Tolerate values pasted with matching surrounding quotes.
+    if len(url) >= 2 and url[0] == url[-1] and url[0] in {'"', "'"}:
+        url = url[1:-1].strip()
+
     if not url:
         if IS_PRODUCTION:
             raise RuntimeError(
-                "DATABASE_URL must be set to a PostgreSQL connection string "
-                "when ENVIRONMENT=production (for example the Internal "
-                "Database URL from Render Postgres)."
+                "DATABASE_URL is not set. On Render, open your Web Service -> "
+                "Environment -> add DATABASE_URL with the Internal Database URL "
+                "from your Render Postgres instance (Postgres -> Connect -> "
+                "Internal Database URL), then redeploy."
             )
         url = DEFAULT_LOCAL_DATABASE_URL
 
@@ -80,8 +90,9 @@ MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 USE_TRANSFORMER = (os.getenv("USE_TRANSFORMER") or "0").strip() == "1"
 
 if IS_PRODUCTION and SECRET_KEY == DEFAULT_SECRET:
+    location = "On Render" if ON_RENDER else "When ENVIRONMENT=production"
     raise RuntimeError(
-        "JWT_SECRET_KEY must be set to a strong random value when "
-        "ENVIRONMENT=production. Generate one with: "
+        f"JWT_SECRET_KEY must be set to a strong random value. {location}, "
+        "add JWT_SECRET_KEY under Web Service -> Environment. Generate one with: "
         "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
     )

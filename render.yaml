@@ -8,12 +8,11 @@
 # when VITE_API_URL is not provided.
 
 databases:
-  - name: lifeweave-db
-    databaseName: lifeweave
-    user: lifeweave
+  # Uses the existing Render Postgres named `life_wave_postgre` (Oregon) if it
+  # exists; otherwise Render creates a new free Postgres with this name.
+  - name: life_wave_postgre
     plan: free
-    region: singapore
-    postgresMajorVersion: "16"
+    region: oregon
 
 services:
   # ------------------------------------------------------------------ API
@@ -21,7 +20,7 @@ services:
     name: lifeweave
     runtime: docker
     plan: free
-    region: singapore
+    region: oregon
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
@@ -29,7 +28,7 @@ services:
       # Injected automatically from the Render Postgres instance above.
       - key: DATABASE_URL
         fromDatabase:
-          name: lifeweave-db
+          name: life_wave_postgre
           property: connectionString
       - key: JWT_SECRET_KEY
         generateValue: true

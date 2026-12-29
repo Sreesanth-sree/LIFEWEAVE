@@ -20,6 +20,13 @@ from app.routes import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Log the target database (password hidden) to make Render deploys easier
+    # to diagnose in the instance logs.
+    print(
+        "[startup] database: "
+        f"{engine.url.render_as_string(hide_password=True)} "
+        f"(environment={ENVIRONMENT})"
+    )
     # Create missing tables and apply small in-place migrations on startup.
     ensure_schema()
     yield

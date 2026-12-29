@@ -199,13 +199,13 @@ npm run preview
 
 1. Push this repository to GitHub.
 2. In the [Render Dashboard](https://dashboard.render.com): **New +** → **Blueprint** → select your LIFEWEAVE repository → **Apply**.
-3. Render reads `render.yaml` and creates:
-   - `lifeweave-db` — Render Postgres 16 (free plan, Singapore)
+3. Render reads `render.yaml` and configures (or creates) these resources in **Oregon**:
+   - `life_wave_postgre` — Render Postgres (free plan). If you already created a Render Postgres with this name, Render links the existing instance instead of creating a second one.
    - `lifeweave` — FastAPI backend built from `backend/Dockerfile` (Tesseract OCR included)
    - `lifeweave-web` — static React frontend built from `frontend/`
 
-   > Render allows **only one free Postgres database per workspace**. If you already have a free Render Postgres, delete it first (or use Option B to reuse it).
-4. Render automatically injects `DATABASE_URL` from the Postgres instance and generates a strong `JWT_SECRET_KEY`.
+   > Render allows **only one free Postgres database per workspace**. If your existing free Postgres has a different name, rename it in `render.yaml` (and in `fromDatabase` below) or use Option B instead.
+4. Render automatically injects `DATABASE_URL` from the Postgres instance and generates a strong `JWT_SECRET_KEY`. If your web service already exists with a different name, either rename the service in Render or update the service name in `render.yaml` so Render applies the config to the existing service.
 5. Wait for the first build (a few minutes). Then:
    - Frontend: <https://lifeweave-web.onrender.com>
    - Backend: <https://lifeweave.onrender.com>
@@ -218,11 +218,12 @@ Tables are created automatically on the first backend startup.
 
 ### Option B — Manual Render setup
 
-1. **Create the database:** Dashboard → **New +** → **Postgres** → choose Free, region (e.g. Singapore) → Create. After it is ready, copy the **Internal Database URL**.
+1. **Create the database:** Dashboard → **New +** → **Postgres** → choose Free, region **Oregon** → Create. After it is ready, copy the **Internal Database URL** (`postgresql://user:pass@dpg-xxxx-a/dbname`).
 2. **Create the backend:** **New +** → **Web Service** → connect the repo and use:
    - Runtime: **Docker**
    - Root Directory: `backend`
    - Dockerfile Path: `./Dockerfile`
+   - Region: **Oregon** (must match the database region)
    - Health Check Path: `/health`
 3. Add these environment variables to the web service:
 
@@ -234,6 +235,8 @@ Tables are created automatically on the first backend startup.
    | `CORS_ORIGINS` | `https://<your-frontend-domain>` (comma-separated if more than one) |
    | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` |
    | `MAX_UPLOAD_MB` | `10` |
+
+   > **Different region?** Render's Internal Database URL only resolves between services in the same workspace and region. If your backend is in another region, use the **External Database URL** (`...@dpg-xxxx-a.oregon-postgres.render.com/dbname`) instead — the app automatically adds `sslmode=require` for `*.render.com` hosts. You can also set `DB_SSLMODE=require` explicitly.
 
 4. **Deploy.** Render injects `PORT`; the container listens on it automatically.
 5. **Frontend (optional, if not using Blueprint):** create a **Static Site** in Render:
@@ -307,9 +310,11 @@ Full interactive reference: `/docs` (Swagger UI) or `/redoc`.
 
 | Problem | Fix |
 | ------- | --- |
-| `DATABASE_URL must be set to a PostgreSQL connection string when ENVIRONMENT=production` | Set `DATABASE_URL` on the host (Render Blueprint does this automatically via `fromDatabase`). |
+| `DATABASE_URL is not set. On Render...` or `DATABASE_URL must be set...` | The web service has no `DATABASE_URL` env var, so it would fall back to `localhost:5432`. Add `DATABASE_URL` in Render → Web Service → Environment (use the Internal Database URL from your Postgres), then redeploy. Blueprint deployments do this automatically via `fromDatabase`. |
+| `connection to server at "localhost" (::1), port 5432 failed: Connection refused` on Render | Same cause: `DATABASE_URL` is missing from the backend service's environment. It is **not** using your Render Postgres. Add the database URL and redeploy. |
+| `JWT_SECRET_KEY must be set...` on Render | Add a strong `JWT_SECRET_KEY` under Web Service → Environment (or let the Blueprint generate one). |
 | `SQLite is not supported when ENVIRONMENT=production` | Use a PostgreSQL `DATABASE_URL`; SQLite is only for local development/tests. |
-| Render deploy fails health check | Open the deploy logs and `GET /health`. Usually `DATABASE_URL` is wrong or the database is in another region/workspace. |
+| Render deploy fails health check | Open the deploy logs and `GET /health`. Usually `DATABASE_URL` is wrong, missing, or the database is in another region/workspace (use the External URL + SSL, or move the service to the same region). |
 | `connection refused` / timeout locally | PostgreSQL is not running or the URL/password is wrong. Start it (`docker run ... postgres:16`) or, in development only, use `sqlite:///./lifeweave.db`. |
 | `Email already registered` | Use another email or log in. |
 | `401 Invalid or expired authentication token` | The token expired or `JWT_SECRET_KEY` changed; log in again. |
