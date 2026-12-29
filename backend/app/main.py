@@ -27,6 +27,7 @@ async def lifespan(_: FastAPI):
         f"{engine.url.render_as_string(hide_password=True)} "
         f"(environment={ENVIRONMENT})"
     )
+    print(f"[startup] CORS allowed origins: {CORS_ORIGINS}")
     # Create missing tables and apply small in-place migrations on startup.
     ensure_schema()
     yield
