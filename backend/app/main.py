@@ -49,7 +49,10 @@ app.add_middleware(
 print(
     "[diagnostic] Actual CORS middleware:",
     [
-        middleware.options
+        {
+            "class": middleware.cls.__name__,
+            "kwargs": middleware.kwargs,
+        }
         for middleware in app.user_middleware
         if middleware.cls.__name__ == "CORSMiddleware"
     ],
