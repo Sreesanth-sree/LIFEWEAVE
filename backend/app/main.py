@@ -46,7 +46,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
+print(
+    "[diagnostic] Actual CORS middleware:",
+    [
+        middleware.options
+        for middleware in app.user_middleware
+        if middleware.cls.__name__ == "CORSMiddleware"
+    ],
+)
 for r in (
     auth,
     assistant,
