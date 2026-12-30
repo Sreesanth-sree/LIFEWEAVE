@@ -2,7 +2,7 @@ from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
@@ -14,10 +14,26 @@ router = APIRouter(prefix="/api/expenses", tags=["expenses"])
 
 
 class ExpenseIn(BaseModel):
-    title: str
-    amount: float = Field(gt=0)
-    category: Optional[str] = None
+    title: str = Field(min_length=1, max_length=300)
+    amount: float = Field(gt=0, allow_inf_nan=False)
+    category: Optional[str] = Field(default=None, max_length=60)
     spent_on: Optional[date] = None
+
+    @field_validator("title")
+    @classmethod
+    def title_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Title cannot be blank")
+        return value
+
+    @field_validator("category")
+    @classmethod
+    def normalize_category(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
 
 def to_dict(e: Expense):

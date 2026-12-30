@@ -57,15 +57,17 @@ async function req(path, options = {}) {
   try {
     res = await fetch(BASE + path, { ...options, headers });
   } catch {
-    throw new Error(
-      "Cannot reach the LIFEWEAVE server. Check your connection or make sure the backend is running."
+    const error = new Error(
+      "Cannot reach the LIFEWEAVE server. Check your connection or try again in a moment."
     );
+    error.status = 0;
+    throw error;
   }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
 
-    if (res.status === 401) {
+    if (res.status === 401 && token && !path.startsWith("/auth/")) {
       authStorage.clear();
       window.dispatchEvent(new Event("lifeweave:unauthorized"));
     }
@@ -76,7 +78,9 @@ async function req(path, options = {}) {
         ? err.detail
         : `Request failed (${res.status})`;
 
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = res.status;
+    throw error;
   }
 
   if (res.status === 204) return null;

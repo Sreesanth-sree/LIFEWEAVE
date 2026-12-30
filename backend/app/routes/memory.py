@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
@@ -10,9 +10,17 @@ router = APIRouter(prefix="/api/memory", tags=["memory"])
 
 
 class MemoryIn(BaseModel):
-    content: str
-    kind: str = "preference"
+    content: str = Field(min_length=1, max_length=5000)
+    kind: str = Field(default="preference", min_length=1, max_length=30)
     approved: bool = True
+
+    @field_validator("content", "kind")
+    @classmethod
+    def must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field cannot be blank")
+        return value
 
 
 def to_dict(m: Memory):
@@ -47,7 +55,7 @@ def add(
 
 @router.get("")
 def list_all(
-    q: str = "",
+    q: str = Query(default="", max_length=200),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user)
 ):

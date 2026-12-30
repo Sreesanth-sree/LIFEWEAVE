@@ -12,6 +12,8 @@ export default function Dashboard({ onNavigate }) {
 
   const [expenseSummary, setExpenseSummary] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
   const getList = (result) => {
     if (Array.isArray(result)) return result;
@@ -24,45 +26,98 @@ export default function Dashboard({ onNavigate }) {
   };
 
   useEffect(() => {
-  async function loadDashboard() {
-    try {
-      const [tasks, documents, memories, expenses, schedule, summary] =
-        await Promise.all([
-          api.tasks(),
-          api.docs(),
-          api.memories(),
-          api.expenses(),
-          api.schedule(),
-          api.summary(),
-        ]);
+    let active = true;
+    let initialLoad = true;
 
-      setData({
-        tasks: getList(tasks),
-        documents: getList(documents),
-        memories: getList(memories),
-        expenses: getList(expenses),
-        schedule: getList(schedule?.schedule),
-      });
+    async function loadDashboard() {
+      try {
+        const [tasks, documents, memories, expenses, schedule, summary] =
+          await Promise.all([
+            api.tasks(),
+            api.docs(),
+            api.memories(),
+            api.expenses(),
+            api.schedule(),
+            api.summary(),
+          ]);
 
-      setExpenseSummary(summary?.by_category || []);
-    } catch (error) {
-      console.error("Dashboard error:", error);
-    } finally {
-      setLoading(false);
+        if (!active) return;
+
+        setData({
+          tasks: getList(tasks),
+          documents: getList(documents),
+          memories: getList(memories),
+          expenses: getList(expenses),
+          schedule: getList(schedule?.schedule),
+        });
+
+        setExpenseSummary(summary?.by_category || []);
+        setError("");
+      } catch (err) {
+        if (active) {
+          setError(
+            err?.message || "Could not load dashboard data. Please try again."
+          );
+        }
+      } finally {
+        if (active && initialLoad) {
+          initialLoad = false;
+          setLoading(false);
+        }
+      }
     }
-  }
 
-  loadDashboard();
+    setLoading(true);
+    loadDashboard();
 
-  const interval = setInterval(loadDashboard, 10000);
+    const interval = setInterval(loadDashboard, 10000);
 
-  return () => clearInterval(interval);
-}, []);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [retryKey]);
 
-  const today = new Date().toLocaleDateString("en-CA");
+  // Use the browser's local calendar date for day comparisons. Task deadlines
+  // are returned as UTC ISO timestamps, so compare them in local time instead
+  // of matching the UTC string prefix.
+  const localDateKey = (value) => {
+    if (!value) return "";
 
-  const todayTasks = data.tasks.filter((task) =>
-    String(task.deadline || task.due_date || task.date || "").startsWith(today)
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return value;
+    }
+
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "";
+
+    const month = String(parsed.getMonth() + 1).padStart(2, "0");
+    const day = String(parsed.getDate()).padStart(2, "0");
+    return `${parsed.getFullYear()}-${month}-${day}`;
+  };
+
+  const formatActivityDate = (value) => {
+    if (!value) return "Date unavailable";
+
+    const parsed =
+      typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? new Date(
+            Number(value.slice(0, 4)),
+            Number(value.slice(5, 7)) - 1,
+            Number(value.slice(8, 10))
+          )
+        : new Date(value);
+
+    return Number.isNaN(parsed.getTime())
+      ? "Date unavailable"
+      : parsed.toLocaleDateString();
+  };
+
+  const today = localDateKey(new Date());
+
+  const todayTasks = data.tasks.filter(
+    (task) =>
+      localDateKey(task.deadline || task.due_date || task.date) === today
   );
 
   const monthlyExpenses = data.expenses
@@ -127,6 +182,18 @@ export default function Dashboard({ onNavigate }) {
 
   return (
     <div className="dashboard">
+      {error && (
+        <div className="card" role="alert">
+          <p className="err" style={{ marginTop: 0 }}>{error}</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setRetryKey((key) => key + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* QUICK ACTIONS */}
       <section className="dashboard-section">
@@ -223,11 +290,7 @@ export default function Dashboard({ onNavigate }) {
                 <p>{activity.type}</p>
               </div>
 
-              <small>
-                {activity.date
-                  ? new Date(activity.date).toLocaleDateString()
-                  : "Date unavailable"}
-              </small>
+              <small>{formatActivityDate(activity.date)}</small>
             </div>
           ))
         )}

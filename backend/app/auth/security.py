@@ -25,6 +25,7 @@ def create_access_token(user_id: int) -> str:
 
     payload = {
         "sub": str(user_id),
+        "iat": datetime.now(timezone.utc),
         "exp": expires,
     }
 
@@ -32,4 +33,9 @@ def create_access_token(user_id: int) -> str:
 
 
 def decode_access_token(token: str):
-    return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token,
+        SECRET_KEY,
+        algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub"]},
+    )

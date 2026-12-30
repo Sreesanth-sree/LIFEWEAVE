@@ -23,7 +23,13 @@ async def upload(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    filename = os.path.basename(file.filename or "upload")
+    raw_name = (file.filename or "upload").replace("\\", "/")
+    filename = os.path.basename(raw_name).strip() or "upload"
+
+    # Keep the extension and fit the database column (VARCHAR(300)).
+    stem, ext = os.path.splitext(filename)
+    if len(filename) > 255:
+        filename = stem[: 255 - len(ext)] + ext
 
     if not filename.lower().endswith(ALLOWED_EXTENSIONS):
         raise HTTPException(

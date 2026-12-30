@@ -25,6 +25,10 @@ ENVIRONMENT = (os.getenv("ENVIRONMENT") or "development").strip().lower()
 ON_RENDER = (os.getenv("RENDER") or "").strip().lower() == "true"
 IS_PRODUCTION = ON_RENDER or ENVIRONMENT in {"production", "prod"}
 
+# Keep the reported/logged environment consistent with the enforced mode.
+if ON_RENDER:
+    ENVIRONMENT = "production"
+
 
 def _database_url() -> str:
     """Return a SQLAlchemy URL, normalizing Render/Heroku style URLs."""
@@ -64,6 +68,12 @@ def _database_url() -> str:
             if path and not os.path.isabs(path):
                 return "sqlite:///" + (BASE_DIR / path).resolve().as_posix()
 
+    if IS_PRODUCTION and not is_postgres:
+        raise RuntimeError(
+            "DATABASE_URL must be a PostgreSQL connection string "
+            "(postgresql://...) in production."
+        )
+
     return url
 
 
@@ -75,11 +85,41 @@ DB_SSLMODE = (os.getenv("DB_SSLMODE") or "").strip()
 
 SECRET_KEY = (os.getenv("JWT_SECRET_KEY") or DEFAULT_SECRET).strip()
 
-CORS_ORIGINS = [
-    origin.strip()
-    for origin in (os.getenv("CORS_ORIGINS") or "http://localhost:5173").split(",")
-    if origin.strip()
-]
+MIN_PRODUCTION_SECRET_LENGTH = 32
+INSECURE_SECRET_VALUES = {
+    DEFAULT_SECRET.lower(),
+    "change-me-to-a-long-random-string",
+}
+
+DEFAULT_DEV_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
+DEFAULT_RENDER_CORS_ORIGINS = ("https://lifeweave-frontend.onrender.com",)
+
+
+def _cors_origins() -> list[str]:
+    """Parse comma-separated origins, ignoring whitespace/trailing slashes."""
+    raw = os.getenv("CORS_ORIGINS")
+
+    defaults = (
+        DEFAULT_RENDER_CORS_ORIGINS if ON_RENDER else DEFAULT_DEV_CORS_ORIGINS
+    )
+
+    if raw is None or not raw.strip():
+        return list(defaults)
+
+    origins = []
+    for item in raw.split(","):
+        # Browsers send the Origin header without a trailing slash.
+        origin = item.strip().rstrip("/")
+        if origin and origin not in origins:
+            origins.append(origin)
+
+    return origins or list(defaults)
+
+
+CORS_ORIGINS = _cors_origins()
 
 ACCESS_TOKEN_EXPIRE_MINUTES = int(
     os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES") or 60 * 24
@@ -90,10 +130,14 @@ MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
 USE_TRANSFORMER = (os.getenv("USE_TRANSFORMER") or "0").strip() == "1"
 
-if IS_PRODUCTION and SECRET_KEY == DEFAULT_SECRET:
+if IS_PRODUCTION and (
+    SECRET_KEY.lower() in INSECURE_SECRET_VALUES
+    or len(SECRET_KEY) < MIN_PRODUCTION_SECRET_LENGTH
+):
     location = "On Render" if ON_RENDER else "When ENVIRONMENT=production"
     raise RuntimeError(
-        f"JWT_SECRET_KEY must be set to a strong random value. {location}, "
-        "add JWT_SECRET_KEY under Web Service -> Environment. Generate one with: "
+        "JWT_SECRET_KEY must be set to a strong random value (at least "
+        f"{MIN_PRODUCTION_SECRET_LENGTH} characters). {location}, add "
+        "JWT_SECRET_KEY under Web Service -> Environment. Generate one with: "
         "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
     )

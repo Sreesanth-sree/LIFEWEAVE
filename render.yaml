@@ -2,6 +2,9 @@
 # In Render: New + -> Blueprint -> select this repository -> Apply.
 # Creates: Render Postgres + FastAPI backend (Docker) + static React frontend.
 #
+# Service URLs:
+#   Frontend: https://lifeweave-frontend.onrender.com
+#   Backend:  https://lifeweave.onrender.com
 # If any of these names are already taken in your Render workspace, change
 # the name and update CORS_ORIGINS (backend) and VITE_API_URL (frontend)
 # accordingly. The frontend also defaults to https://lifeweave.onrender.com
@@ -36,7 +39,7 @@ services:
         value: production
       # Add your own frontend origin(s) here, comma-separated.
       - key: CORS_ORIGINS
-        value: https://lifeweave-web.onrender.com,http://localhost:5173
+        value: https://lifeweave-frontend.onrender.com,http://localhost:5173
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "1440"
       - key: MAX_UPLOAD_MB
@@ -46,7 +49,7 @@ services:
 
   # ------------------------------------------------------------- Frontend
   - type: web
-    name: lifeweave-web
+    name: lifeweave-frontend
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build

@@ -1,12 +1,13 @@
+import math
 import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
-from app.models.models import Task, Expense, Memory, User
+from app.models.models import Task, Expense, Memory, User, utcnow
 from app.auth.dependencies import get_current_user
 from app.ai.intent import detect_intent
 from app.ai.expense_categorizer import categorize
@@ -16,8 +17,16 @@ router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
 
 class ChatIn(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=4000)
     language: str = "en"
+
+    @field_validator("message")
+    @classmethod
+    def message_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Message cannot be blank")
+        return value
 
 
 T = {
@@ -105,11 +114,14 @@ def chat(
             return {"intent": intent, "reply": tx["no_amt"]}
 
         amount = float(m.group(1))
+        if not math.isfinite(amount) or amount <= 0:
+            return {"intent": intent, "reply": tx["no_amt"]}
+
         cat = categorize(msg)
 
         db.add(Expense(
             user_id=user.id,
-            title=msg,
+            title=msg[:300],
             amount=amount,
             category=cat
         ))
@@ -122,7 +134,7 @@ def chat(
 
     if intent == "task":
         low = msg.lower()
-        now = datetime.now()
+        now = utcnow()
         deadline = None
 
         if any(w in low for w in ["tomorrow", "రేపు", "कल"]):
@@ -138,7 +150,7 @@ def chat(
             "urgent", "important", "asap", "అత్యవసరం", "जरूरी"
         ]) else 2
 
-        title = re.sub(STRIP, "", msg, flags=re.I) or msg
+        title = (re.sub(STRIP, "", msg, flags=re.I) or msg)[:300]
 
         db.add(Task(
             user_id=user.id,
@@ -154,7 +166,7 @@ def chat(
         }
 
     if intent == "memory":
-        content = re.sub(STRIP, "", msg, flags=re.I) or msg
+        content = (re.sub(STRIP, "", msg, flags=re.I) or msg)[:5000]
 
         db.add(Memory(
             user_id=user.id,

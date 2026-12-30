@@ -133,10 +133,10 @@ Backend settings live in environment variables (or `backend/.env` locally; the r
 | -------- | ------- | ----------- |
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/lifeweave` (dev only) | **Required in production.** PostgreSQL URL. `postgres://` is normalized to `postgresql://` automatically (Render/Heroku style). |
 | `DB_SSLMODE` | empty | Optional libpq SSL mode (e.g. `require`) for external/managed databases. Ignored if the URL already has `?sslmode=`. |
-| `JWT_SECRET_KEY` | insecure dev value | **Required in production.** Long random string used to sign tokens. |
+| `JWT_SECRET_KEY` | insecure dev value | **Required in production.** Random string of at least 32 characters used to sign tokens. Example placeholders are rejected. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | Token lifetime (24 hours). |
-| `ENVIRONMENT` | `development` | Set to `production` to refuse startup with a default secret, a missing `DATABASE_URL`, or a SQLite URL. |
-| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed frontend origins. |
+| `ENVIRONMENT` | `development` | Set to `production` to refuse startup with a weak/placeholder secret, a missing `DATABASE_URL`, or a non-PostgreSQL database. Render (`RENDER=true`) is always treated and reported as `production`. |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` (dev); `https://lifeweave-frontend.onrender.com` (Render) | Comma-separated allowed frontend origins. Whitespace, duplicate entries and trailing slashes are normalized. |
 | `MAX_UPLOAD_MB` | `10` | Maximum document upload size. |
 | `USE_TRANSFORMER` | `0` | `1` enables the optional PyTorch intent model. |
 
@@ -207,19 +207,21 @@ npm run preview
    | --- | --- |
    | `life_wave_postgre` | Render Postgres (free plan). If a Postgres with this name already exists in your workspace, Render **links the existing database** instead of creating a second one. |
    | `lifeweave` | FastAPI backend, built from `backend/Dockerfile` (includes Tesseract OCR). Health check path: `/health`. |
-   | `lifeweave-web` | Static React frontend, built from `frontend/`. |
+   | `lifeweave-frontend` | Static React frontend, built from `frontend/`. |
 
-   Render injects `DATABASE_URL` into the backend from the database above and generates a strong `JWT_SECRET_KEY`. `ENVIRONMENT=production` and `CORS_ORIGINS` are set in the Blueprint too.
+   Render injects `DATABASE_URL` into the backend from the database above and generates a strong `JWT_SECRET_KEY`. `ENVIRONMENT=production` and `CORS_ORIGINS=https://lifeweave-frontend.onrender.com,http://localhost:5173` are set in the Blueprint too.
 4. Wait for the first build to finish (a few minutes), then verify:
-   - Health: <https://lifeweave.onrender.com/health> → `{"status":"ok","database":"postgresql",...}`
+   - Health: <https://lifeweave.onrender.com/health> → `{"status":"ok","database":"postgresql","environment":"production",...}`
    - Swagger docs: <https://lifeweave.onrender.com/docs>
-   - Frontend: <https://lifeweave-web.onrender.com>
-5. Tables are created automatically on the first backend startup. Deploy logs should include a line like `[startup] database: postgresql://... (environment=production)` — **not** `localhost:5432`.
+   - Frontend: <https://lifeweave-frontend.onrender.com>
+5. Tables are created automatically on the first backend startup. Deploy logs should include lines like `[startup] database: postgresql://... (environment=production)` and `[startup] CORS allowed origins: ['https://lifeweave-frontend.onrender.com', ...]` — **not** `localhost:5432`.
+6. If you changed environment variables or `render.yaml` on an existing service, trigger **Manual Deploy → Deploy latest commit** and confirm the running commit in the Render dashboard.
 
 Notes:
 
 - **One free Postgres per workspace:** if your existing free Render Postgres has a different name than `life_wave_postgre`, change the name in `render.yaml` (in both the `databases` entry and `fromDatabase.name`), or keep your database and set `DATABASE_URL` manually as described below.
 - **Existing manual services:** Render matches resources by name. If your current backend service is named `lifeweave`, the Blueprint updates it in place; if it has another name, the Blueprint creates `lifeweave` and you can delete the old service.
+- **CORS configuration:** the frontend origin is `https://lifeweave-frontend.onrender.com`, not `https://lifeweave-web.onrender.com`. `render.yaml` sets `CORS_ORIGINS=https://lifeweave-frontend.onrender.com,http://localhost:5173`; if you manage the backend manually, set the same value (or an explicit comma-separated list of your own origins).
 - **Service names already taken:** choose unique names in `render.yaml` and update `CORS_ORIGINS` (backend) and `VITE_API_URL` (frontend) to the new URLs.
 - **Frontend hosted elsewhere** (Vercel, Netlify, GitHub Pages, etc.): set `VITE_API_URL=https://<your-backend>.onrender.com` there and add that frontend origin to `CORS_ORIGINS` in Render.
 
@@ -230,12 +232,14 @@ If you created the Render Web Service manually instead of using the Blueprint, o
 | Key | Value |
 | --- | --- |
 | `DATABASE_URL` | Database **Internal Database URL** (Postgres → Connect). Must contain `postgresql://` and the correct password. |
-| `JWT_SECRET_KEY` | Long random string: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `JWT_SECRET_KEY` | Long random string (at least 32 characters): `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `ENVIRONMENT` | `production` |
-| `CORS_ORIGINS` | Exact frontend origin(s), comma-separated, e.g. `https://lifeweave-web.onrender.com` |
+| `CORS_ORIGINS` | Exact frontend origin(s), comma-separated, e.g. `https://lifeweave-frontend.onrender.com` (scheme + host, no trailing slash) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` |
 | `MAX_UPLOAD_MB` | `10` |
 | `USE_TRANSFORMER` | `0` |
+
+After saving the variables, click **Manual Deploy → Deploy latest commit** and check the deploy logs for the startup database/CORS lines.
 
 Backend service settings: **Runtime** Docker, **Root Directory** `backend`, **Dockerfile Path** `./Dockerfile`, **Region** Oregon (same as the database), **Health Check Path** `/health`.
 
@@ -271,10 +275,10 @@ Stop with `docker compose down`. Add `-v` only if you also want to delete the da
 
 ### Production checklist
 
-- [ ] `DATABASE_URL` points to PostgreSQL (required in production; SQLite is rejected).
-- [ ] `JWT_SECRET_KEY` is a long random value and **not** committed.
-- [ ] `ENVIRONMENT=production`.
-- [ ] `CORS_ORIGINS` contains your real frontend origin(s).
+- [ ] `DATABASE_URL` points to PostgreSQL (required in production; non-PostgreSQL URLs are rejected).
+- [ ] `JWT_SECRET_KEY` is a random value of at least 32 characters and **not** committed.
+- [ ] `ENVIRONMENT=production` (Render is treated as production automatically).
+- [ ] `CORS_ORIGINS` contains your real frontend origin(s), e.g. `https://lifeweave-frontend.onrender.com`.
 - [ ] `DB_SSLMODE=require` only if your provider's URL does not already include `sslmode` (Render's internal URL works without it).
 - [ ] Reverse proxy / platform enforces HTTPS (Render does automatically).
 - [ ] `GET /health` returns `{"status":"ok","database":"postgresql",...}` after deploy.
@@ -317,13 +321,13 @@ Full interactive reference: `/docs` (Swagger UI) or `/redoc`.
 | ------- | --- |
 | `DATABASE_URL is not set. On Render...` or `DATABASE_URL must be set...` | The web service has no `DATABASE_URL` env var, so it would fall back to `localhost:5432`. Add `DATABASE_URL` in Render → Web Service → Environment (use the Internal Database URL from your Postgres), then redeploy. Blueprint deployments do this automatically via `fromDatabase`. |
 | `connection to server at "localhost" (::1), port 5432 failed: Connection refused` on Render | Same cause: `DATABASE_URL` is missing from the backend service's environment. It is **not** using your Render Postgres. Add the database URL and redeploy. |
-| `JWT_SECRET_KEY must be set...` on Render | Add a strong `JWT_SECRET_KEY` under Web Service → Environment (or let the Blueprint generate one). |
+| `JWT_SECRET_KEY must be set to a strong random value (at least 32 characters)...` | Add a random `JWT_SECRET_KEY` of at least 32 characters under Web Service → Environment (replace placeholder values), or let the Blueprint generate one. |
 | `SQLite is not supported when ENVIRONMENT=production` | Use a PostgreSQL `DATABASE_URL`; SQLite is only for local development/tests. |
 | Render deploy fails health check | Open the deploy logs and `GET /health`. Usually `DATABASE_URL` is wrong, missing, or the database is in another region/workspace (use the External URL + SSL, or move the service to the same region). |
 | `connection refused` / timeout locally | PostgreSQL is not running or the URL/password is wrong. Start it (`docker run ... postgres:16`) or, in development only, use `sqlite:///./lifeweave.db`. |
 | `Email already registered` | Use another email or log in. |
 | `401 Invalid or expired authentication token` | The token expired or `JWT_SECRET_KEY` changed; log in again. |
-| CORS error in the browser | Add the exact frontend origin (scheme + host + port) to `CORS_ORIGINS` and redeploy/restart. |
+| CORS error in the browser / `Disallowed CORS origin` | Add the exact frontend origin (scheme + host + port, e.g. `https://lifeweave-frontend.onrender.com`, no trailing slash) to `CORS_ORIGINS`, save, and **Manual Deploy → Deploy latest commit**. Verify startup log shows the origin and the service is running the latest commit. |
 | Frontend shows "Cannot reach the LIFEWEAVE server" | Backend is waking up (free tier, wait ~1 min), or `VITE_API_URL` is wrong. Rebuild the static site after changing `VITE_API_URL`. |
 | Free Render Postgres stopped working after a month | Free databases expire 30 days after creation; upgrade the database to a paid plan within the 14-day grace period. |
 | Image upload says OCR unavailable | Install Tesseract with `eng`, `tel`, `hin` language packs (already included in the backend Docker image). |

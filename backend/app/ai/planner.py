@@ -1,4 +1,9 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+
+def _utcnow() -> datetime:
+    """Naive UTC timestamp, matching how task deadlines are stored."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def priority_score(task, now: datetime) -> float:
@@ -10,7 +15,7 @@ def priority_score(task, now: datetime) -> float:
 
 
 def build_schedule(tasks, start_hour=9, end_hour=21, break_min=10):
-    now = datetime.now()
+    now = _utcnow()
     cursor = max(now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1),
                  now.replace(hour=start_hour, minute=0, second=0, microsecond=0))
     end = now.replace(hour=end_hour, minute=0, second=0, microsecond=0)

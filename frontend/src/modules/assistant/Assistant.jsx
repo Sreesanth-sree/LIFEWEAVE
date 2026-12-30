@@ -49,7 +49,7 @@ export default function Assistant() {
         ...prev,
         {
           from: "bot",
-          text: "Unable to connect to LIFEWEAVE server. Please start the backend."
+          text: error?.message || "Unable to reach the LIFEWEAVE server. Please try again."
         }
       ]);
     } finally {
@@ -89,6 +89,8 @@ export default function Assistant() {
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder="Ask LIFEWEAVE anything..."
+          maxLength={4000}
+          aria-label="Message"
         />
         <button type="submit" disabled={loading}>
           Send

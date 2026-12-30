@@ -24,6 +24,10 @@ else:
 os.environ["JWT_SECRET_KEY"] = "lifeweave-test-secret-key-at-least-32-bytes-long"
 os.environ["ENVIRONMENT"] = "development"
 os.environ["USE_TRANSFORMER"] = "0"
+# Trailing slash + whitespace check how CORS origins are normalized.
+os.environ["CORS_ORIGINS"] = (
+    "https://lifeweave-frontend.onrender.com/, http://localhost:5173"
+)
 
 
 @pytest.fixture(scope="session")

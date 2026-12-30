@@ -69,6 +69,7 @@ function AuthScreen({ onSuccess }) {
             style={styles.input}
             type="text"
             placeholder="Full name"
+            autoComplete="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             minLength={2}
@@ -81,6 +82,9 @@ function AuthScreen({ onSuccess }) {
           style={styles.input}
           type="email"
           placeholder="Email address"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -90,6 +94,7 @@ function AuthScreen({ onSuccess }) {
           style={styles.input}
           type="password"
           placeholder="Password"
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           minLength={mode === "register" ? 8 : undefined}
@@ -97,9 +102,17 @@ function AuthScreen({ onSuccess }) {
           required
         />
 
-        {error && <div style={styles.error}>{error}</div>}
+        {error && (
+          <div style={styles.error} role="alert">
+            {error}
+          </div>
+        )}
 
-        <button style={styles.primaryButton} disabled={loading}>
+        <button
+          type="submit"
+          style={styles.primaryButton}
+          disabled={loading}
+        >
           {loading
             ? "Please wait..."
             : mode === "login"
@@ -134,6 +147,8 @@ export default function App() {
   const [tab, setTab] = useState("dashboard");
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [sessionError, setSessionError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -142,18 +157,35 @@ export default function App() {
       const token = authStorage.getToken();
 
       if (!token) {
-        if (active) setChecking(false);
+        if (active) {
+          setSessionError("");
+          setChecking(false);
+        }
         return;
+      }
+
+      if (active) {
+        setChecking(true);
+        setSessionError("");
       }
 
       try {
         const currentUser = await api.me();
 
         if (active) setUser(currentUser);
-      } catch {
-        authStorage.clear();
+      } catch (err) {
+        if (err?.status === 401) {
+          authStorage.clear();
 
-        if (active) setUser(null);
+          if (active) setUser(null);
+        } else if (active) {
+          // Transient network errors (e.g. cold start on Render) must not
+          // destroy a valid session; show a retry screen instead.
+          setSessionError(
+            err?.message ||
+              "Unable to reach the LIFEWEAVE server. Please try again."
+          );
+        }
       } finally {
         if (active) setChecking(false);
       }
@@ -175,7 +207,7 @@ export default function App() {
         handleUnauthorized
       );
     };
-  }, []);
+  }, [retryKey]);
 
   function handleLogout() {
     authStorage.clear();
@@ -188,6 +220,37 @@ export default function App() {
       <div style={styles.loading}>
         <h2>LIFEWEAVE</h2>
         <p>Checking your session...</p>
+      </div>
+    );
+  }
+
+  if (!user && sessionError) {
+    return (
+      <div style={styles.loading}>
+        <h2>LIFEWEAVE</h2>
+        <p style={styles.sessionErrorText} role="alert">
+          {sessionError}
+        </p>
+        <div style={styles.sessionErrorActions}>
+          <button
+            type="button"
+            style={styles.retryButton}
+            onClick={() => setRetryKey((key) => key + 1)}
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            style={styles.secondaryButton}
+            onClick={() => {
+              authStorage.clear();
+              setSessionError("");
+              setUser(null);
+            }}
+          >
+            Sign in instead
+          </button>
+        </div>
       </div>
     );
   }
@@ -379,6 +442,40 @@ const styles = {
     borderRadius: "7px",
     background: "#5146d8",
     color: "white",
+    cursor: "pointer",
+  },
+
+  sessionErrorText: {
+    maxWidth: "420px",
+    textAlign: "center",
+    color: "#b3261e",
+    margin: "10px 0 20px",
+    padding: "0 20px",
+  },
+
+  sessionErrorActions: {
+    display: "flex",
+    gap: "10px",
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+
+  retryButton: {
+    padding: "10px 18px",
+    border: "none",
+    borderRadius: "7px",
+    background: "#5146d8",
+    color: "white",
+    fontWeight: "bold",
+    cursor: "pointer",
+  },
+
+  secondaryButton: {
+    padding: "10px 18px",
+    border: "1px solid #ddd",
+    borderRadius: "7px",
+    background: "white",
+    color: "#444",
     cursor: "pointer",
   },
 };
